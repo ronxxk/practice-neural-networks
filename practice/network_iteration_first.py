@@ -19,11 +19,7 @@ class LayerDense:
         self.dimension = dimension
         self.n_inputs = n_inputs
         self.n_neurons = n_neurons
-        
-        if dimension == 0 or 1:
-            self.weights = self.rng.uniform(-0.1, 0.1, (n_inputs, n_neurons))
-        else:
-            self.weights = self.rng.uniform(-0.1, 0.1, (dimension, n_inputs, n_neurons))
+        self.weights = self.rng.uniform(-0.1, 0.1, (dimension, n_inputs, n_neurons))
         self.biases = self.rng.uniform(-0.1, 0.1, (dimension, 1, n_neurons))
     
     def forward(self, inputs):
@@ -128,3 +124,46 @@ vd(X, y)
 #    Produces raw unnormalized scores (logits) for each of the 2 classes per image
 #    layer2_out shape: (3, batch_size, 2) -> ready for Softmax to convert into class probabilities
 #layer2_out = layer2.forward(l1)
+
+'''if __name__ == "__main__":
+    
+    from data_manager import create_data 
+
+    X, y = create_data(points=100, classes=3, n_features=4, seed=42)
+
+    # Build network
+    layer1 = LayerDense(seed=1, n_inputs=4, n_neurons=16)
+    act1 = ActivationReLU()
+    layer2 = LayerDense(seed=2, n_inputs=16, n_neurons=3)
+    loss_activation = ActivationSoftmax_LossCategoricalCrossEntropy()
+
+    learning_rate = 0.06
+
+    for epoch in range(50001):
+        # Forward pass
+        out1 = layer1.forward(X)
+        l1 = act1.forward(out1)
+        out2 = layer2.forward(l1)
+        loss = loss_activation.forward(out2, y)
+
+        # Accuracy check every 200 epochs
+        if epoch % 200 == 0:
+            preds = np.argmax(loss_activation.output, axis=-1)
+            acc = np.mean(preds == y)
+            print(f"Epoch {epoch:4d} | Loss: {loss:.4f} | Acc: {acc:.4f}")
+
+        # Backward pass
+        d_loss = loss_activation.backward(loss_activation.output, y)
+        d_l2 = layer2.backward(d_loss)
+        d_act1 = act1.backward(d_l2)
+        layer1.backward(d_act1)
+
+        # Gradient descent parameter update
+        layer1.weights -= learning_rate * layer1.dweights
+        layer1.biases  -= learning_rate * layer1.dbiases
+        layer2.weights -= learning_rate * layer2.dweights
+        layer2.biases  -= learning_rate * layer2.dbiases
+
+
+
+'''

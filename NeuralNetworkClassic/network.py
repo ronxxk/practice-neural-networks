@@ -128,42 +128,49 @@ if __name__ == "__main__":
     
     from data_manager import create_data 
 
-    # Generate 3D spiral data (assuming create_data from earlier)
-    X, y = create_data(points=100, classes=3, n_features=4, dimensions=3, seed=42)
+    X, y = create_data(
+        points=100,
+        classes=3,
+        n_features=4,
+        seed=42
+    )
 
-    # Build network
-    layer1 = LayerDense(seed=1, n_inputs=4, n_neurons=16, dimension=3)
+    layer1 = LayerDense(seed=1, n_inputs=4, n_neurons=16)
     act1 = ActivationReLU()
-    layer2 = LayerDense(seed=2, n_inputs=16, n_neurons=3, dimension=3)
+
+    layer2 = LayerDense(seed=2, n_inputs=16, n_neurons=3)
+
     loss_activation = ActivationSoftmax_LossCategoricalCrossEntropy()
 
     learning_rate = 0.06
 
     for epoch in range(50001):
-        # Forward pass
+
+        # Forward
         out1 = layer1.forward(X)
         l1 = act1.forward(out1)
+
         out2 = layer2.forward(l1)
         loss = loss_activation.forward(out2, y)
 
-        # Accuracy check every 200 epochs
         if epoch % 200 == 0:
-            preds = np.argmax(loss_activation.output, axis=-1)
+            preds = np.argmax(loss_activation.output, axis=1)
             acc = np.mean(preds == y)
-            print(f"Epoch {epoch:4d} | Loss: {loss:.4f} | Acc: {acc:.4f}")
 
-        # Backward pass
+            print(f"Epoch {epoch} | Loss: {loss:.4f} | Acc: {acc:.4f}")
+
+        # Backward
         d_loss = loss_activation.backward(loss_activation.output, y)
+
         d_l2 = layer2.backward(d_loss)
         d_act1 = act1.backward(d_l2)
+
         layer1.backward(d_act1)
 
-        # Gradient descent parameter update
-        layer1.weights -= learning_rate * layer1.dweights
-        layer1.biases  -= learning_rate * layer1.dbiases
-        layer2.weights -= learning_rate * layer2.dweights
-        layer2.biases  -= learning_rate * layer2.dbiases
-
+        # Update
+        for layer in [layer1, layer2]:
+            layer.weights -= learning_rate * layer.dweights
+            layer.biases -= learning_rate * layer.dbiases
 
 
 
