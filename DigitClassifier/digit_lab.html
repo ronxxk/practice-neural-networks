@@ -1,0 +1,249 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>MNIST draw pad</title>
+<meta name="claude:search" content="Draw digits by hand, turn them into 28×28 MNIST images, and run them through your own 784-128-64-10 network loaded from an .npz file. An animated diagram shows activations flowing to the predicted class.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;--bg:#101426;--panel:#1a2038;--panel2:#222a46;--ink:#f3f5ff;--muted:#aab3d2;--line:#343e62;--hot:#ffbf5f;--cold:#71d6ce;--accent:#a994ff;--shadow:0 18px 50px #05081766;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:clamp(18px,4vw,48px);background:radial-gradient(ellipse at 15% 0%,#34315f 0,transparent 36%),radial-gradient(ellipse at 90% 15%,#174b57 0,transparent 30%),var(--bg);color:var(--ink);font:15px/1.55 Inter,ui-sans-serif,system-ui,sans-serif}
+main{width:min(1120px,100%);margin:0 auto;display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:22px;align-items:start}
+header{grid-column:1/-1;display:flex;justify-content:space-between;align-items:end;gap:18px;margin-bottom:4px}
+.eyebrow{margin:0 0 5px;color:var(--cold);font-size:11px;font-weight:800;letter-spacing:.18em;text-transform:uppercase}
+h1{margin:0;font-size:clamp(30px,5vw,46px);line-height:1.05;letter-spacing:-.045em}
+.subtitle{max-width:430px;margin:0;color:var(--muted);text-align:right}
+.card{min-width:0;padding:22px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(145deg,#222a46e8,#171d33f2);box-shadow:var(--shadow)}
+.card h2{margin:0 0 5px;font-size:18px}.hint{margin:0 0 16px;color:var(--muted);font-size:13px}
+.file{display:inline-flex;align-items:center;gap:9px;padding:10px 14px;border:1px solid #655c9d;border-radius:12px;background:#a994ff18;color:#e5ddff;font-weight:700;cursor:pointer;transition:.2s}
+.file:hover{background:#a994ff30;transform:translateY(-1px)}
+#status{min-height:42px;margin:13px 0;color:var(--muted);font-size:13px}
+.pad-wrap{display:grid;place-items:center;padding:14px;border-radius:18px;background:linear-gradient(135deg,#0c1020,#161d33);border:1px solid #343e62}
+#pad{display:block;width:min(100%,280px);height:auto;aspect-ratio:1;background:#05070d;border:1px solid #536080;border-radius:10px;touch-action:none;cursor:crosshair;box-shadow:0 8px 28px #0007}
+.row{display:flex;gap:9px;flex-wrap:wrap;margin-top:15px}
+button{font:inherit;font-weight:700;padding:10px 14px;color:var(--ink);background:#29324f;border:1px solid #465274;border-radius:11px;cursor:pointer;transition:transform .18s,background .18s,border-color .18s}
+button:hover{transform:translateY(-2px);background:#354064;border-color:#7784ad}button:active{transform:translateY(0)}
+#done{background:linear-gradient(135deg,#a994ff,#7561d8);border:0;color:#111329;box-shadow:0 7px 18px #8977ef44}#done:hover{background:linear-gradient(135deg,#c0b4ff,#927eff)}
+.net{display:flex;flex-direction:column;min-height:100%}#result{min-height:46px;margin:0 0 12px;padding:10px 14px;border-radius:13px;background:#101629;color:var(--hot);font-size:17px;font-weight:800;border:1px solid #343e62}
+#net{display:block;width:100%;height:auto;overflow:visible;border-radius:16px;background:radial-gradient(ellipse at 50% 48%,#27304d,#151b30 72%);border:1px solid #343e62}
+.history{grid-column:1/-1}.history-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:13px}.history-head h2{margin:0}.history-head p{margin:0;color:var(--muted);font-size:12px}
+#strip{width:100%;display:flex;justify-content:center;align-items:center;gap:14px;flex-wrap:wrap;min-height:105px;padding:16px;border-radius:16px;background:#101629;border:1px dashed #465274}
+figure{width:86px;margin:0;padding:10px 8px 8px;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;cursor:pointer;border:1px solid #3b4668;border-radius:14px;background:#202943;transition:transform .2s,border-color .2s,background .2s;animation:pop-in .35s cubic-bezier(.2,.8,.2,1) both}
+figure:hover,figure:focus-visible{transform:translateY(-4px) scale(1.03);border-color:var(--accent);background:#2a3453;outline:none}
+figure canvas{width:56px;height:56px;image-rendering:pixelated;display:block;border-radius:7px;background:#05070d;box-shadow:0 0 0 1px #536080}
+figcaption{font-size:14px;font-weight:800;color:var(--hot)}
+@keyframes pop-in{from{opacity:0;transform:translateY(9px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:760px){main{grid-template-columns:1fr}header{align-items:start;flex-direction:column}.subtitle{text-align:left}.history{grid-column:1}.card{padding:17px}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
+<main>
+<header><div><p class="eyebrow">A tiny neural playground</p><h1>Digit Lab <span aria-hidden="true">✳</span></h1></div><p class="subtitle">Sketch a digit. Watch your neural network think. See what it predicts.</p></header>
+<section class="card draw-card">
+  <h2>01 / Draw a digit</h2><p class="hint">Load your trained model, then sketch in the square.</p>
+  <label class="file">↥ &nbsp; Load mnist_model.npz <input type="file" id="model" accept=".npz" hidden></label>
+  <p id="status" role="status">Waiting for your model…</p>
+  <div class="pad-wrap"><canvas id="pad" width="280" height="280" aria-label="Draw a digit"></canvas></div>
+  <div class="row"><button id="done">✦ &nbsp; Predict digit</button><button id="clear">Clear</button><button id="csv">Copy CSV</button></div>
+</section>
+<section class="card net">
+  <h2>02 / Neural activity</h2><p class="hint">A live view of the strongest activations moving through each layer.</p>
+  <div id="result" aria-live="polite">Your prediction will appear here.</div>
+  <canvas id="net" width="700" height="460" aria-label="Network activations"></canvas>
+</section>
+<section class="card history"><div class="history-head"><h2>03 / Your sketches</h2><p>Tap any tile to run it again</p></div><div id="strip"><span class="hint">Your saved digits will appear here — neatly centered.</span></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const pad=$('pad'),p=pad.getContext('2d'),net=$('net'),g=net.getContext('2d');
+let model=null,last=null,drawing=false,saved=[],anim=0,shown=null;
+
+// ---- read numpy .npz (a zip of .npy files) ----
+async function readNpz(buf){
+  const v=new DataView(buf),out={};
+  let e=buf.byteLength-22;
+  while(e>=0&&v.getUint32(e,true)!==0x06054b50)e--;
+  if(e<0)throw Error('not an .npz file');
+  let o=v.getUint32(e+16,true);
+  for(let i=v.getUint16(e+10,true);i>0;i--){
+    const method=v.getUint16(o+10,true);
+    let size=v.getUint32(o+20,true),local=v.getUint32(o+42,true);
+    const n=v.getUint16(o+28,true),x=v.getUint16(o+30,true),c=v.getUint16(o+32,true);
+    const name=new TextDecoder().decode(new Uint8Array(buf,o+46,n));
+    // zip64 extra field, which numpy may write
+    for(let q=o+46+n;q<o+46+n+x;q+=4+v.getUint16(q+2,true)){
+      if(v.getUint16(q,true)!==1)continue;
+      let r=q+4;
+      const next=()=>{const a=Number(v.getBigUint64(r,true));r+=8;return a};
+      if(v.getUint32(o+24,true)===0xffffffff)next();
+      if(size===0xffffffff)size=next();
+      if(local===0xffffffff)local=next();
+    }
+    const start=local+30+v.getUint16(local+26,true)+v.getUint16(local+28,true);
+    let data=buf.slice(start,start+size);
+    if(method===8)data=await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    out[name.replace('.npy','')]=readNpy(data);
+    o+=46+n+x+c;
+  }
+  return out;
+}
+function readNpy(b){
+  const v=new DataView(b),big=v.getUint8(6)>1,len=big?v.getUint32(8,true):v.getUint16(8,true),off=big?12:10;
+  const h=new TextDecoder().decode(new Uint8Array(b,off,len));
+  const type=h.match(/'descr':\s*'([^']+)'/)[1];
+  const shape=h.match(/'shape':\s*\(([^)]*)\)/)[1].split(',').filter(s=>s.trim()).map(Number);
+  const T={'<f8':Float64Array,'<f4':Float32Array}[type];
+  if(!T)throw Error('unsupported dtype '+type);
+  let data=new T(b.slice(off+len));
+  if(/'fortran_order':\s*True/.test(h)&&shape.length===2){
+    const [r,c]=shape,f=data;data=new T(r*c);
+    for(let i=0;i<r;i++)for(let j=0;j<c;j++)data[i*c+j]=f[j*r+i];
+  }
+  return {data,shape};
+}
+$('model').onchange=async ev=>{
+  try{
+    const z=await readNpz(await ev.target.files[0].arrayBuffer());
+    model=[1,2,3].map(i=>{
+      const W=z[`layer${i}_weights`],B=z[`layer${i}_biases`];
+      if(!W||!B)throw Error(`layer${i} is missing`);
+      return {w:W.data,b:B.data,inN:W.shape[0],out:W.shape[1]};
+    });
+    if(model[0].inN!==784||model[2].out!==10)throw Error('expected 784 inputs and 10 outputs');
+    $('status').textContent=`Model loaded: 784 → ${model[0].out} → ${model[1].out} → 10. Draw a digit and press Done.`;
+  }catch(err){model=null;$('status').textContent='Could not load: '+err.message}
+};
+
+// ---- same math as your forward pass ----
+function forward(x){
+  const acts=[x];
+  model.forEach((L,k)=>{
+    const a=acts[k],z=new Array(L.out);
+    for(let j=0;j<L.out;j++){
+      let s=L.b[j];
+      for(let i=0;i<L.inN;i++)s+=a[i]*L.w[i*L.out+j];
+      z[j]=k<2?Math.max(0,s):s;
+    }
+    if(k===2){const m=Math.max(...z),e=z.map(q=>Math.exp(q-m)),t=e.reduce((s,q)=>s+q);acts.push(e.map(q=>q/t))}
+    else acts.push(z);
+  });
+  return acts;
+}
+
+// ---- drawing ----
+function clear(){p.fillStyle='#000';p.fillRect(0,0,280,280);last=null}
+const pos=e=>{const r=pad.getBoundingClientRect();return [(e.clientX-r.left)*280/r.width,(e.clientY-r.top)*280/r.height]};
+function stroke(to){
+  p.strokeStyle='#fff';p.lineWidth=22;p.lineCap=p.lineJoin='round';
+  p.beginPath();p.moveTo(...(last||to));p.lineTo(to[0]+.01,to[1]);p.stroke();last=to;
+}
+pad.onpointerdown=e=>{drawing=true;last=null;pad.setPointerCapture(e.pointerId);stroke(pos(e))};
+pad.onpointermove=e=>{if(drawing)stroke(pos(e))};
+pad.onpointerup=pad.onpointercancel=()=>drawing=false;
+$('clear').onclick=clear;
+
+// MNIST format: fit in 20×20, centre of mass in the middle of 28×28, 0–1
+function toMnist(){
+  const d=p.getImageData(0,0,280,280).data;
+  let a=280,b=280,c=-1,e=-1;
+  for(let y=0;y<280;y++)for(let x=0;x<280;x++)if(d[(y*280+x)*4]>20){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);e=Math.max(e,y)}
+  if(c<0)return null;
+  const w=c-a+1,h=e-b+1,s=20/Math.max(w,h);
+  const t=document.createElement('canvas');t.width=t.height=28;
+  const q=t.getContext('2d');q.imageSmoothingQuality='high';
+  q.drawImage(pad,a,b,w,h,(28-w*s)/2,(28-h*s)/2,w*s,h*s);
+  const src=q.getImageData(0,0,28,28).data;
+  let m=0,mx=0,my=0;
+  for(let i=0;i<784;i++){const val=src[i*4]*src[i*4+3]/255;m+=val;mx+=val*(i%28);my+=val*(i/28|0)}
+  const dx=Math.round(13.5-mx/m),dy=Math.round(13.5-my/m),out=new Array(784).fill(0);
+  for(let y=0;y<28;y++)for(let x=0;x<28;x++){
+    const sx=x-dx,sy=y-dy;
+    if(sx>=0&&sx<28&&sy>=0&&sy<28)out[y*28+x]=src[(sy*28+sx)*4]*src[(sy*28+sx)*4+3]/255/255;
+  }
+  return out;
+}
+
+// ---- network animation ----
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function render(s,t){
+  g.clearRect(0,0,700,460);
+  const {x,acts,ids}=s,ink=css('--ink'),hot=css('--hot'),cold=css('--cold'),muted=css('--muted');
+  // Center the 28x28 input preview in its own visual tile.
+  g.fillStyle='#101629';g.beginPath();g.roundRect(12,143,124,154,14);g.fill();
+  g.strokeStyle='#465274';g.lineWidth=1;g.stroke();
+  for(let i=0;i<784;i++){const c=x[i]*255|0;g.fillStyle=`rgb(${c},${c},${c})`;g.fillRect(34+i%28*3,165+(i/28|0)*3,3,3)}
+  const X=[175,315,475,610],Y=(l,j)=>225+(j-(ids[l].length-1)/2)*(l===3?34:23);
+  // Layer labels and soft progress indicators.
+  g.font='bold 12px system-ui';g.textAlign='center';g.fillStyle=muted;
+  ['INPUT','HIDDEN 01','HIDDEN 02','OUTPUT'].forEach((v,i)=>g.fillText(v,X[i],35));
+  for(let l=0;l<3;l++){
+    const prog=Math.min(1,Math.max(0,t-l));if(!prog)continue;
+    const L=model[l],edges=[];
+    ids[l+1].forEach((j,b)=>(l?ids[l]:[0]).forEach((i,a)=>{
+      let val=0;if(l)val=acts[l][i]*L.w[i*L.out+j];else for(let k=0;k<784;k++)val+=x[k]*L.w[k*L.out+j];
+      edges.push([l?Y(l,a):225,Y(l+1,b),val]);
+    }));
+    const max=Math.max(...edges.map(q=>Math.abs(q[2])))||1;
+    for(const [y0,y1,val] of edges){
+      const strength=Math.abs(val)/max,xx=X[l]+(X[l+1]-X[l])*prog,yy=y0+(y1-y0)*prog;
+      g.strokeStyle=val>0?hot:cold;g.globalAlpha=.08+strength*.48;g.lineWidth=.5+strength*1.5;
+      g.beginPath();g.moveTo(X[l],y0);g.lineTo(xx,yy);g.stroke();
+      if(prog<1&&strength>.18){g.globalAlpha=.95;g.fillStyle=val>0?hot:cold;g.beginPath();g.arc(xx,yy,2+strength*1.7,0,Math.PI*2);g.fill()}
+    }
+  }
+  g.textAlign='left';g.font='12px system-ui';
+  for(let l=1;l<4;l++){
+    const max=Math.max(...acts[l])||1;
+    ids[l].forEach((j,n)=>{
+      const on=t>=l,k=on?acts[l][j]/max:0,y=Y(l,n),r=l===3?11:8;
+      g.globalAlpha=1;g.fillStyle='#151b30';g.beginPath();g.arc(X[l],y,r+3,0,Math.PI*2);g.fill();
+      g.fillStyle='#27304d';g.beginPath();g.arc(X[l],y,r,0,Math.PI*2);g.fill();
+      if(k>0){g.globalAlpha=.25+k*.75;g.fillStyle=hot;g.beginPath();g.arc(X[l],y,r,0,Math.PI*2);g.fill()}
+      g.globalAlpha=1;g.strokeStyle='#8994b5';g.lineWidth=1;g.beginPath();g.arc(X[l],y,r,0,Math.PI*2);g.stroke();
+      if(l===3){g.fillStyle=ink;g.fillText(`${j}`,X[l]+19,y+4);if(on)g.fillStyle=hot,g.fillText(`${(acts[3][j]*100).toFixed(1)}%`,X[l]+38,y+4)}
+    });
+  }
+  g.globalAlpha=1;g.textAlign='center';g.font='11px system-ui';g.fillStyle=muted;g.fillText('28 × 28 pixels',74,320);g.fillText('ReLU · top 14',315,420);g.fillText('ReLU · top 12',475,420);g.fillText('Softmax',610,420);
+}
+function run(item){
+  if(!model)return;
+  const acts=forward(item.x);
+  const top=(a,n)=>a.map((v,i)=>[v,i]).sort((q,r)=>r[0]-q[0]).slice(0,n).map(q=>q[1]);
+  const pred=top(acts[3],1)[0];
+  item.label.textContent=pred;
+  shown={x:item.x,acts,ids:[[0],top(acts[1],14),top(acts[2],12),[...Array(10).keys()]]};
+  const id=++anim,t0=performance.now(),still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  $('result').textContent='Thinking…';
+  (function frame(now){
+    if(id!==anim)return;
+    const raw=still?3:Math.min(3,Math.max(0,now-t0)/1050);
+    const u=raw/3;
+    const t=raw<3?3*u*u*(3-2*u):3;
+    render(shown,t);
+    if(t<3)requestAnimationFrame(frame);
+    else $('result').textContent=`It thinks this is a ${pred} (${(acts[3][pred]*100).toFixed(1)}%)`;
+  })(t0);
+}
+$('done').onclick=()=>{
+  if(!model){$('status').textContent='Load mnist_model.npz first.';return}
+  const x=toMnist();
+  if(!x){$('status').textContent='The pad is empty. Draw a digit first.';return}
+  const fig=document.createElement('figure'),c=document.createElement('canvas'),label=document.createElement('figcaption');
+  c.width=c.height=28;
+  const img=new ImageData(28,28);
+  x.forEach((v,i)=>img.data.set([v*255,v*255,v*255,255],i*4));
+  c.getContext('2d').putImageData(img,0,0);
+  fig.append(c,label);fig.tabIndex=0;
+  if(!saved.length)$('strip').replaceChildren();
+  $('strip').append(fig);
+  const item={x,label};saved.push(item);
+  fig.onclick=()=>run(item);
+  fig.onkeydown=e=>{if(e.key==='Enter')run(item)};
+  run(item);clear();
+};
+$('csv').onclick=async()=>{
+  if(!saved.length){$('status').textContent='No images yet. Press Done on a drawing first.';return}
+  const text=saved.map(s=>[s.label.textContent,...s.x.map(v=>Math.round(v*255))].join()).join('\n');
+  try{await navigator.clipboard.writeText(text);$('status').textContent=`Copied ${saved.length} rows: predicted label, then 784 pixels.`}
+  catch{$('status').textContent='The browser blocked copying. Open the page in its own tab and retry.'}
+};
+clear();
+</script>

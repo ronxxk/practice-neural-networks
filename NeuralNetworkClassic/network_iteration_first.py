@@ -19,7 +19,11 @@ class LayerDense:
         self.dimension = dimension
         self.n_inputs = n_inputs
         self.n_neurons = n_neurons
-        self.weights = self.rng.uniform(-0.1, 0.1, (dimension, n_inputs, n_neurons))
+        
+        if dimension == 0 or 1:
+            self.weights = self.rng.uniform(-0.1, 0.1, (n_inputs, n_neurons))
+        else:
+            self.weights = self.rng.uniform(-0.1, 0.1, (dimension, n_inputs, n_neurons))
         self.biases = self.rng.uniform(-0.1, 0.1, (dimension, 1, n_neurons))
     
     def forward(self, inputs):

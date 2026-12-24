@@ -2,9 +2,6 @@ import numpy as np
 
 from typing import Annotated
 
-from data_manager import create_data 
-from data_manager import visualize_data 
-
 
 class LayerDense:
     def __init__(
@@ -12,16 +9,16 @@ class LayerDense:
         seed, 
         n_inputs: Annotated[int, "Number of inputs from the previous layer"], 
         n_neurons: Annotated[int, "Number of neurons in the current layer"], 
-        dimension):   
+        ):   
         #sizerow must be collumns in input, size column is number of neurons
         
-        self.rng = np.random.default_rng(seed)
-        self.dimension = dimension
+        self.rng = np.random.default_rng(seed)        
         self.n_inputs = n_inputs
         self.n_neurons = n_neurons
-        self.weights = self.rng.uniform(-0.1, 0.1, (dimension, n_inputs, n_neurons))
-        self.biases = self.rng.uniform(-0.1, 0.1, (dimension, 1, n_neurons))
-    
+
+        self.weights = self.rng.uniform(-0.1, 0.1, (n_inputs, n_neurons))        
+        self.biases = self.rng.uniform(-0.1, 0.1, (1, n_neurons))
+        
     def forward(self, inputs):
         self.inputs = inputs  # Stored for backward pass
         self.output = inputs @ self.weights + self.biases  # No transpose needed
@@ -33,7 +30,7 @@ class LayerDense:
         self.dweights = np.swapaxes(self.inputs, -1, -2) @ dvalues
         
         # Partial derivative w.r.t. biases: sum across batch axis (axis=1)
-        self.dbiases = np.sum(dvalues, axis=1, keepdims=True)
+        self.dbiases = np.sum(dvalues, axis=0, keepdims=True)
         
         # Partial derivative w.r.t. inputs: passed backward to the previous layer
         self.dinputs = dvalues @ np.swapaxes(self.weights, -1, -2)
@@ -96,6 +93,7 @@ class LossCategoricalCrossEntropy(Loss):
         return negative_log_likelihoods 
 
 class ActivationSoftmax_LossCategoricalCrossEntropy:
+
     def __init__(self):
         self.activation = ActivationSoftmax()
         self.loss = LossCategoricalCrossEntropy()
@@ -106,7 +104,7 @@ class ActivationSoftmax_LossCategoricalCrossEntropy:
 
     def backward(self, dvalues, y_true):
         # dvalues is self.output (Softmax probabilities) of shape (..., classes)
-        samples = dvalues.shape[-2]  # Batch size (rows)
+        samples = dvalues.shape[0]  # Batch size (rows)
 
         # If labels are one-hot encoded, convert them into discrete class indices
         if y_true.ndim == dvalues.ndim:
@@ -124,38 +122,49 @@ class ActivationSoftmax_LossCategoricalCrossEntropy:
 
 
 
-# Generate 3D spiral data (assuming create_data from earlier)
-X, y = create_data(points=100, classes=3, n_features=4, dimensions=3, seed=42)
 
-# Build network
-layer1 = LayerDense(seed=1, n_inputs=4, n_neurons=16, dimension=3)
-act1 = ActivationReLU()
-layer2 = LayerDense(seed=2, n_inputs=16, n_neurons=3, dimension=3)
-loss_activation = ActivationSoftmax_LossCategoricalCrossEntropy()
 
-learning_rate = 0.06
+if __name__ == "__main__":
+    
+    from data_manager import create_data 
 
-for epoch in range(50001):
-    # Forward pass
-    out1 = layer1.forward(X)
-    l1 = act1.forward(out1)
-    out2 = layer2.forward(l1)
-    loss = loss_activation.forward(out2, y)
+    # Generate 3D spiral data (assuming create_data from earlier)
+    X, y = create_data(points=100, classes=3, n_features=4, dimensions=3, seed=42)
 
-    # Accuracy check every 200 epochs
-    if epoch % 200 == 0:
-        preds = np.argmax(loss_activation.output, axis=-1)
-        acc = np.mean(preds == y)
-        print(f"Epoch {epoch:4d} | Loss: {loss:.4f} | Acc: {acc:.4f}")
+    # Build network
+    layer1 = LayerDense(seed=1, n_inputs=4, n_neurons=16, dimension=3)
+    act1 = ActivationReLU()
+    layer2 = LayerDense(seed=2, n_inputs=16, n_neurons=3, dimension=3)
+    loss_activation = ActivationSoftmax_LossCategoricalCrossEntropy()
 
-    # Backward pass
-    d_loss = loss_activation.backward(loss_activation.output, y)
-    d_l2 = layer2.backward(d_loss)
-    d_act1 = act1.backward(d_l2)
-    layer1.backward(d_act1)
+    learning_rate = 0.06
 
-    # Gradient descent parameter update
-    layer1.weights -= learning_rate * layer1.dweights
-    layer1.biases  -= learning_rate * layer1.dbiases
-    layer2.weights -= learning_rate * layer2.dweights
-    layer2.biases  -= learning_rate * layer2.dbiases
+    for epoch in range(50001):
+        # Forward pass
+        out1 = layer1.forward(X)
+        l1 = act1.forward(out1)
+        out2 = layer2.forward(l1)
+        loss = loss_activation.forward(out2, y)
+
+        # Accuracy check every 200 epochs
+        if epoch % 200 == 0:
+            preds = np.argmax(loss_activation.output, axis=-1)
+            acc = np.mean(preds == y)
+            print(f"Epoch {epoch:4d} | Loss: {loss:.4f} | Acc: {acc:.4f}")
+
+        # Backward pass
+        d_loss = loss_activation.backward(loss_activation.output, y)
+        d_l2 = layer2.backward(d_loss)
+        d_act1 = act1.backward(d_l2)
+        layer1.backward(d_act1)
+
+        # Gradient descent parameter update
+        layer1.weights -= learning_rate * layer1.dweights
+        layer1.biases  -= learning_rate * layer1.dbiases
+        layer2.weights -= learning_rate * layer2.dweights
+        layer2.biases  -= learning_rate * layer2.dbiases
+
+
+
+
+
