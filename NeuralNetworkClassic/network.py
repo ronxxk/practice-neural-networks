@@ -9,15 +9,28 @@ class LayerDense:
         seed, 
         n_inputs: Annotated[int, "Number of inputs from the previous layer"], 
         n_neurons: Annotated[int, "Number of neurons in the current layer"], 
+        initialization: Annotated[str, "he for HE Initialization. Else xavier for Sigmoid/TanH (Xavier is default)"] = "xavier"
         ):   
         #sizerow must be collumns in input, size column is number of neurons
         
         self.rng = np.random.default_rng(seed)        
         self.n_inputs = n_inputs
         self.n_neurons = n_neurons
+        if initialization == "he":
+            limit = np.sqrt(6 / n_inputs)
 
-        self.weights = self.rng.uniform(-0.1, 0.1, (n_inputs, n_neurons))        
-        self.biases = self.rng.uniform(-0.1, 0.1, (1, n_neurons))
+        elif initialization == "xavier":
+            limit = np.sqrt(6 / (n_inputs + n_neurons))
+
+        else:
+            raise ValueError("Unknown initialization method")
+
+        self.weights = self.rng.uniform(
+            -limit, limit,
+            (n_inputs, n_neurons)
+        )
+
+        self.biases = np.zeros((1, n_neurons))
         
     def forward(self, inputs):
         self.inputs = inputs  # Stored for backward pass

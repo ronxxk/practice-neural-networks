@@ -11,18 +11,18 @@ if str(ROOT_DIR) not in sys.path:
 
 from NeuralNetworkClassic.network import LayerDense, ActivationSoftmax_LossCategoricalCrossEntropy,  ActivationReLU
 import numpy as np
-from DigitClassifier.training_rig import x, y
+from DigitClassifier.training_rig import X_test, y_test
 
 inputimg = input("Enter Index to verify (press Enter for full dataset): ")
 
 if inputimg.strip():
     inputimg = int(inputimg)
 
-    sample = x[inputimg].reshape(1, 784)
-    label = y[inputimg]
+    sample = X_test[inputimg].reshape(1, 784)
+    label = y_test[inputimg]
 else:
-    sample = x
-    label = y
+    sample = X_test
+    label = y_test
 
 model = np.load("mnist_model.npz")
 
