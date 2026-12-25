@@ -145,7 +145,14 @@ async function loadModelBuffer(buffer,source='mnist_model.npz'){
   const next=[1,2,3].map(i=>{
     const W=z[`layer${i}_weights`],B=z[`layer${i}_biases`];
     if(!W||!B)throw Error(`layer${i} is missing`);
-    if(W.shape.length!==2||B.shape.length!==1||B.shape[0]!==W.shape[1])throw Error(`layer${i} has incompatible weight/bias shapes`);
+    const validWeights = W.shape.length===2;
+    // LayerDense saves biases as (1, neurons), not just (neurons,).
+    const validBiases =
+      (B.shape.length===1 && B.shape[0]===W.shape[1]) ||
+      (B.shape.length===2 && B.shape[0]===1 && B.shape[1]===W.shape[1]);
+    if(!validWeights || !validBiases){
+      throw Error(`layer${i} shape mismatch: weights [${W.shape}], biases [${B.shape}]`);
+    }
     return {w:W.data,b:B.data,inN:W.shape[0],out:W.shape[1]};
   });
   if(next[0].inN!==784||next[2].out!==10)throw Error('expected 784 inputs and 10 outputs');

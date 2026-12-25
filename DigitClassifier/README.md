@@ -66,7 +66,7 @@ The browser loader expects these arrays inside the `.npz` archive:
 - `layer2_weights`, `layer2_biases`
 - `layer3_weights`, `layer3_biases`
 
-The network expects 784 input values and 10 output classes. Hidden layers use ReLU, and the output layer uses Softmax. Weight matrices must be stored in `(inputs, neurons)` shape, with biases in `(neurons,)` shape.
+The network expects 784 input values and 10 output classes. Hidden layers use ReLU, and the output layer uses Softmax. Weight matrices must be stored in `(inputs, neurons)` shape. Biases may be stored as `(neurons,)` or `(1, neurons)`; the app supports both formats. The project's `LayerDense` class saves biases as `(1, neurons)`.
 
 If your model uses different key names or dimensions, update the loader in `index.html` to match it.
 
