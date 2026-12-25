@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>MNIST draw pad</title>
-<meta name="claude:search" content="Draw digits by hand, turn them into 28×28 MNIST images, and run them through your own 784-128-64-10 network loaded from an .npz file. An animated diagram shows activations flowing to the predicted class.">
+<title>Digit Lab — MNIST Neural Network Playground</title>
+<meta name="description" content="Draw handwritten digits and explore predictions from a neural network trained on MNIST.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
 :root{box-sizing:border-box;--bg:#101426;--panel:#1a2038;--panel2:#222a46;--ink:#f3f5ff;--muted:#aab3d2;--line:#343e62;--hot:#ffbf5f;--cold:#71d6ce;--accent:#a994ff;--shadow:0 18px 50px #05081766;color-scheme:dark}
@@ -32,7 +32,32 @@ figure:hover,figure:focus-visible{transform:translateY(-4px) scale(1.03);border-
 figure canvas{width:56px;height:56px;image-rendering:pixelated;display:block;border-radius:7px;background:#05070d;box-shadow:0 0 0 1px #536080}
 figcaption{font-size:14px;font-weight:800;color:var(--hot)}
 @keyframes pop-in{from{opacity:0;transform:translateY(9px) scale(.92)}to{opacity:1;transform:translateY(0) scale(1)}}
-@media(max-width:760px){main{grid-template-columns:1fr}header{align-items:start;flex-direction:column}.subtitle{text-align:left}.history{grid-column:1}.card{padding:17px}}
+@media(max-width:760px){
+  body{padding:clamp(12px,3.5vw,22px)}
+  main{grid-template-columns:minmax(0,1fr);gap:14px}
+  header{align-items:flex-start;flex-direction:column;gap:8px}
+  .subtitle{text-align:left;max-width:60ch}
+  .history{grid-column:1}
+  .card{padding:clamp(14px,4vw,19px);border-radius:18px}
+  .pad-wrap{padding:10px}
+  #pad{width:min(100%,280px)}
+  #net{width:100%;height:auto}
+  .history-head{align-items:flex-start;flex-direction:column;gap:4px}
+  #strip{gap:9px;padding:12px}
+}
+@media(max-width:420px){
+  .row{gap:7px}
+  .row button{flex:1 1 auto;padding:10px 11px;font-size:14px}
+  .file{max-width:100%;font-size:14px}
+}
+footer{width:min(1120px,100%);margin:18px auto 0;text-align:center;color:var(--muted);font-size:12px}
+footer a,.repo-link{color:var(--cold);text-decoration:none;font-weight:700}
+footer a:hover,.repo-link:hover{text-decoration:underline}
+.guide{grid-column:1/-1}
+.guide details{border:1px solid var(--line);border-radius:14px;padding:14px 16px;background:#101629}
+.guide summary{cursor:pointer;font-weight:800}
+.guide ol{padding-left:22px;color:var(--muted);margin-bottom:0}
+.guide code{color:#e5ddff;overflow-wrap:anywhere}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 </style>
 <main>
@@ -50,7 +75,23 @@ figcaption{font-size:14px;font-weight:800;color:var(--hot)}
   <canvas id="net" width="700" height="460" aria-label="Network activations"></canvas>
 </section>
 <section class="card history"><div class="history-head"><h2>03 / Your sketches</h2><p>Tap any tile to run it again</p></div><div id="strip"><span class="hint">Your saved digits will appear here — neatly centered.</span></div></section>
+  <section class="card guide">
+    <h2>04 / Replicate this project</h2>
+    <p class="hint">Want to run your own copy? The browser demo uses a trained NumPy model file.</p>
+    <details>
+      <summary>Quick setup guide</summary>
+      <ol>
+        <li>Clone or download the <a class="repo-link" href="https://github.com/ronxxk/practice-neural-networks/tree/main/DigitClassifier" target="_blank" rel="noopener noreferrer">Digit Lab GitHub repository</a>.</li>
+        <li>Keep <code>index.html</code> and <code>mnist_model.npz</code> in the same folder.</li>
+        <li>Open the folder through a local web server, or publish the repository with GitHub Pages.</li>
+        <li>For GitHub Pages, open <strong>Settings → Pages</strong>, choose <strong>Deploy from a branch</strong>, select <code>main</code> and <code>/(root)</code>, then save.</li>
+        <li>Commit and push your files. Once Pages finishes deploying, open the published URL. The model loads automatically; the file picker remains available as a fallback.</li>
+      </ol>
+      <p class="hint">Expected model keys: <code>layer1_weights</code>, <code>layer1_biases</code>, … through layer 3. Architecture: 784 → 128 → 64 → 10.</p>
+    </details>
+  </section>
 </main>
+<footer>Made by <a href="https://github.com/ronxxk" target="_blank" rel="noopener noreferrer">ronxk</a> · <a href="https://github.com/ronxxk/practice-neural-networks/tree/main/DigitClassifier" target="_blank" rel="noopener noreferrer">View source on GitHub</a></footer>
 <script>
 const $=id=>document.getElementById(id);
 const pad=$('pad'),p=pad.getContext('2d'),net=$('net'),g=net.getContext('2d');
@@ -99,18 +140,38 @@ function readNpy(b){
   }
   return {data,shape};
 }
+async function loadModelBuffer(buffer,source='mnist_model.npz'){
+  const z=await readNpz(buffer);
+  const next=[1,2,3].map(i=>{
+    const W=z[`layer${i}_weights`],B=z[`layer${i}_biases`];
+    if(!W||!B)throw Error(`layer${i} is missing`);
+    if(W.shape.length!==2||B.shape.length!==1||B.shape[0]!==W.shape[1])throw Error(`layer${i} has incompatible weight/bias shapes`);
+    return {w:W.data,b:B.data,inN:W.shape[0],out:W.shape[1]};
+  });
+  if(next[0].inN!==784||next[2].out!==10)throw Error('expected 784 inputs and 10 outputs');
+  if(next[0].out!==next[1].inN||next[1].out!==next[2].inN)throw Error('layer dimensions do not match');
+  model=next;
+  $('status').textContent=`Model loaded from ${source}: 784 → ${model[0].out} → ${model[1].out} → 10. Draw a digit and press Predict digit.`;
+}
 $('model').onchange=async ev=>{
-  try{
-    const z=await readNpz(await ev.target.files[0].arrayBuffer());
-    model=[1,2,3].map(i=>{
-      const W=z[`layer${i}_weights`],B=z[`layer${i}_biases`];
-      if(!W||!B)throw Error(`layer${i} is missing`);
-      return {w:W.data,b:B.data,inN:W.shape[0],out:W.shape[1]};
-    });
-    if(model[0].inN!==784||model[2].out!==10)throw Error('expected 784 inputs and 10 outputs');
-    $('status').textContent=`Model loaded: 784 → ${model[0].out} → ${model[1].out} → 10. Draw a digit and press Done.`;
-  }catch(err){model=null;$('status').textContent='Could not load: '+err.message}
+  const file=ev.target.files?.[0];
+  if(!file)return;
+  $('status').textContent=`Loading ${file.name}…`;
+  try{await loadModelBuffer(await file.arrayBuffer(),file.name)}
+  catch(err){model=null;$('status').textContent='Could not load model: '+err.message}
 };
+// GitHub Pages serves this file beside index.html. Keep the file input as a fallback.
+async function autoLoadModel(){
+  $('status').textContent='Loading mnist_model.npz from this website…';
+  try{
+    const response=await fetch('./mnist_model.npz',{cache:'no-store'});
+    if(!response.ok)throw Error(`HTTP ${response.status} — add mnist_model.npz beside index.html`);
+    await loadModelBuffer(await response.arrayBuffer(),'mnist_model.npz');
+  }catch(err){
+    model=null;
+    $('status').textContent='Automatic model load failed. Add mnist_model.npz beside index.html, or load an .npz file manually. '+err.message;
+  }
+}
 
 // ---- same math as your forward pass ----
 function forward(x){
@@ -246,4 +307,5 @@ $('csv').onclick=async()=>{
   catch{$('status').textContent='The browser blocked copying. Open the page in its own tab and retry.'}
 };
 clear();
+autoLoadModel();
 </script>

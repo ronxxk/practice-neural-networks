@@ -1,285 +1,102 @@
-# DigitClassifier
+# Digit Lab — MNIST Neural Network Playground
 
-A handwritten digit recognition neural network built from scratch using **Python and NumPy**.
+A responsive, browser-based digit classifier. Draw a handwritten digit and watch it pass through a neural network trained on MNIST. The app converts the drawing into a centered 28×28 grayscale input, runs the model in JavaScript, and visualizes the network's activations and weighted connections.
 
-DigitClassifier implements a fully connected neural network with manually implemented forward propagation, backpropagation, activation functions, loss calculation and gradient descent. It is trained on the MNIST handwritten digit dataset and achieves **97.86% test accuracy**.
+## 🌐 Live website
 
-The project also includes an interactive browser-based visualiser where users can draw digits and see the trained network make predictions.
+**[Open Digit Lab](https://ronxxk.github.io/practice-neural-networks/)**
 
----
+The website is hosted for free with GitHub Pages. If the site has not been deployed yet, follow the setup guide below.
 
-## Features
+## 📁 Project structure
 
-- Neural network implemented from scratch using NumPy.
-- MNIST handwritten digit classification (0–9).
-- Custom Dense, ReLU and Softmax layers.
-- Manually implemented backpropagation.
-- Categorical Cross-Entropy loss.
-- Mini-batch gradient descent.
-- Model parameter saving and loading using `.npz`.
-- Individual image and full-dataset evaluation.
-- Interactive browser-based digit drawing and prediction.
-- Visualisation of hidden-layer activations and weighted connections.
-
----
-
-## Neural Network Architecture
-
-The model uses a three-layer fully connected neural network.
+This project lives inside the `DigitClassifier` directory of the main repository:
 
 ```text
-Input Layer       Hidden Layer 1       Hidden Layer 2       Output Layer
-
-  784       →        128         →         64         →        10
- Pixels             ReLU                  ReLU               Softmax
+practice-neural-networks/
+├── .github/
+│   └── workflows/
+│       └── deploy-pages.yml
+├── DigitClassifier/
+│   ├── index.html
+│   ├── mnist_model.npz
+│   └── README.md
+└── ...
 ```
 
-### Architecture Details
+- `index.html` contains the complete app (HTML, CSS and JavaScript).
+- `mnist_model.npz` contains the trained NumPy model.
+- `README.md` documents this project.
+- `.github/workflows/deploy-pages.yml` publishes only the `DigitClassifier` folder to GitHub Pages.
 
-| Layer | Neurons | Activation |
-|---|---:|---|
-| Input | 784 | None |
-| Hidden 1 | 128 | ReLU |
-| Hidden 2 | 64 | ReLU |
-| Output | 10 | Softmax |
+Keep `mnist_model.npz` in the same folder as `index.html`. The page fetches it automatically on load. A manual `.npz` file picker is also available as a fallback.
 
-Each input image is a 28 × 28 grayscale image, flattened into a vector containing 784 pixel values.
+## 🚀 Website setup — GitHub Pages
 
-### Trainable Parameters
+Because this project is inside a subfolder of a larger repository, GitHub Pages needs a small GitHub Actions workflow to publish that folder as the website root.
 
-| Layer | Weights | Biases | Total |
-|---|---:|---:|---:|
-| Dense 1 | 100,352 | 128 | 100,480 |
-| Dense 2 | 8,192 | 64 | 8,256 |
-| Dense 3 | 640 | 10 | 650 |
-| **Total** | **109,184** | **202** | **109,386** |
+### 1. Add the deployment workflow
 
----
+At the **root** of `practice-neural-networks`, create this file:
 
-## Dataset
+`.github/workflows/deploy-pages.yml`
 
-The project uses the **MNIST handwritten digit dataset**, retrieved through Scikit-learn's `fetch_openml()`.
+Use the workflow included in this repository's `.github/workflows` folder (or copy its contents from the repository). It deploys the contents of `DigitClassifier/`, so you do not need to move the project to the repository root.
 
-Dataset specifications:
+### 2. Enable GitHub Pages
 
-| Property | Value |
-|---|---:|
-| Total images | 70,000 |
-| Image dimensions | 28 × 28 |
-| Input features | 784 |
-| Classes | 10 |
-| Pixel range | 0–255 |
-| Training samples | 56,000 |
-| Testing samples | 14,000 |
+1. Open the [repository settings](https://github.com/ronxxk/practice-neural-networks/settings/pages).
+2. Find **Build and deployment → Source**.
+3. Select **GitHub Actions**.
+4. Commit and push the workflow and your `DigitClassifier` files to the `main` branch.
 
-### Preprocessing
+### 3. Check deployment
 
-- Pixel values are normalized from `[0, 255]` to `[0, 1]`.
-- Dataset is split into 80% training and 20% testing.
-- Stratified splitting preserves class proportions.
-- `random_state=42` ensures reproducibility.
+1. Open the repository's **Actions** tab.
+2. Wait for the **Deploy Digit Lab to GitHub Pages** workflow to finish successfully.
+3. Open [https://ronxxk.github.io/practice-neural-networks/](https://ronxxk.github.io/practice-neural-networks/).
 
----
+The first deployment can take a few minutes. Future pushes to `main` that change `DigitClassifier/**` or the workflow will automatically redeploy the website.
 
-## Training
+## 🧠 Model format
 
-The network is trained using mini-batch gradient descent.
+The browser loader expects these arrays inside the `.npz` archive:
 
-| Hyperparameter | Value |
-|---|---:|
-| Epochs | 75 |
-| Batch size | 60 |
-| Learning rate | 0.05 |
-| Loss function | Categorical Cross-Entropy |
-| Optimizer | Gradient Descent |
-| Hidden activation | ReLU |
-| Output activation | Softmax |
+- `layer1_weights`, `layer1_biases`
+- `layer2_weights`, `layer2_biases`
+- `layer3_weights`, `layer3_biases`
 
-### Training Process
+The network expects 784 input values and 10 output classes. Hidden layers use ReLU, and the output layer uses Softmax. Weight matrices must be stored in `(inputs, neurons)` shape, with biases in `(neurons,)` shape.
 
-1. Shuffle training sample indices.
-2. Divide the dataset into mini-batches.
-3. Perform forward propagation.
-4. Calculate categorical cross-entropy loss.
-5. Perform backpropagation.
-6. Calculate weight and bias gradients.
-7. Update network parameters using gradient descent.
-8. Repeat for subsequent epochs.
+If your model uses different key names or dimensions, update the loader in `index.html` to match it.
 
-The Softmax activation and Categorical Cross-Entropy loss are combined during backpropagation for an efficient output-layer gradient calculation.
+## 💻 Run locally
 
----
+The app fetches the model with `fetch()`, so run it through a local web server rather than opening the HTML file directly.
 
-## Results
-
-The trained model achieved the following test performance:
-
-| Metric | Result |
-|---|---:|
-| Test Accuracy | **97.86%** |
-| Test Samples | 14,000 |
-| Correct Predictions | Approximately 13,700 |
-| Incorrect Predictions | Approximately 300 |
-| Trainable Parameters | 109,386 |
-
-The model was evaluated on a separate test set that was not used during training.
-
----
-
-## Interactive Digit Lab
-
-The project includes `digit_lab.html`, an interactive browser-based demonstration of the trained neural network.
-
-Users can draw handwritten digits and run inference directly in the browser.
-
-### Features
-
-- Draw digits using an interactive canvas.
-- Convert drawings into 28 × 28 grayscale images.
-- Load trained model weights from `mnist_model.npz`.
-- Perform inference directly in JavaScript.
-- Display predicted digits and Softmax probabilities.
-- Visualise selected hidden-layer activations.
-- Visualise weighted contributions between network layers.
-- Keep a history of previous sketches.
-
-The browser performs inference locally without requiring a Python backend.
-
-### Neural Activity Visualisation
-
-The visualiser displays:
-
-- The 14 strongest activations from the first hidden layer.
-- The 12 strongest activations from the second hidden layer.
-- All 10 output probabilities.
-- Weighted contributions between displayed neurons.
-
-The visualisation uses actual intermediate activations and weights from the loaded model. Its progressive animation represents the forward pass visually rather than simulating computation over time.
-
----
-
-## Project Structure
-
-```text
-DigitClassifier/
-│
-├── digit_lab.html       # Interactive browser-based visualiser
-├── mnist_model.npz      # Saved trained model parameters
-│
-├── training_rig.py      # Dataset loading and model training
-├── test_rig.py          # Model loading and evaluation
-│
-└── README.md
-```
-
-The neural network layer implementations are maintained separately in the `NeuralNetworkClassic` module.
-
----
-
-## Installation and Usage
-
-### 1. Clone the repository
+From inside the `DigitClassifier` folder:
 
 ```bash
-git clone https://github.com/ronxxk/practice-neural-networks/tree/main/DigitClassifier
-cd DigitClassifier
+python -m http.server 8000
 ```
 
-### 2. Install dependencies
+Then open [http://localhost:8000](http://localhost:8000).
 
-```bash
-pip install numpy scikit-learn matplotlib
-```
+## 🛠️ Replicate / use your own model
 
-Ensure that the separately maintained `NeuralNetworkClassic` module is also available on your Python import path.
+1. Fork or clone the [main repository](https://github.com/ronxxk/practice-neural-networks).
+2. Open the `DigitClassifier` folder.
+3. Place your trained `mnist_model.npz` beside `index.html`.
+4. Make sure the archive contains the expected layer weight and bias arrays.
+5. Run locally using the command above, or enable GitHub Pages using the workflow instructions.
 
-### 3. Train the model
+## Notes
 
-```bash
-python training_rig.py
-```
-
-The training script retrieves MNIST, preprocesses the data, trains the network and saves the trained parameters to:
-
-```text
-mnist_model.npz
-```
-
-The dataset is downloaded automatically through OpenML if it isn't already cached.
-
-### 4. Evaluate the model
-
-```bash
-python test_rig.py
-```
-
-The evaluation script loads the saved weights and calculates predictions on the test dataset.
-
-### 5. Open Digit Lab
-
-Open `digit_lab.html` in a modern web browser.
-
-Use the model upload option to load:
-
-```text
-mnist_model.npz
-```
-
-Draw a digit and run the prediction.
+- This is a static website; it does not need a backend or database.
+- The `.npz` file is downloaded by each visitor's browser. Anyone who can access the website can also access that model file, so do not put private or sensitive data in it.
+- The browser needs support for modern JavaScript APIs including `fetch`, `DecompressionStream`, Canvas, and typed arrays.
+- GitHub Pages has published-site size and bandwidth limits. Keep the model file reasonably small.
 
 ---
 
-## Technologies Used
-
-| Technology | Purpose |
-|---|---|
-| Python | Main implementation |
-| NumPy | Neural network mathematics and numerical operations |
-| Scikit-learn | Dataset retrieval and train/test splitting |
-| Matplotlib | Dataset visualisation |
-| JavaScript | Browser-based model inference |
-| HTML / CSS | Interactive Digit Lab interface |
-
----
-
-## Learning Objectives
-
-This project was developed to understand the internal mechanics of neural networks rather than relying entirely on high-level deep learning frameworks.
-
-Concepts explored include:
-
-- Matrix multiplication in neural networks.
-- Weights, biases and trainable parameters.
-- Forward propagation.
-- Activation functions and non-linearity.
-- Softmax probability distributions.
-- Categorical Cross-Entropy.
-- Chain rule and backpropagation.
-- Gradient calculation and parameter updates.
-- Mini-batch gradient descent.
-- Model persistence and inference.
-- Generalisation and evaluation on unseen data.
-
----
-
-## Future Improvements
-
-Potential directions for further development:
-
-- Confusion matrix and per-class accuracy analysis.
-- Visualisation of misclassified samples.
-- Training and validation loss graphs.
-- Experimentation with different architectures.
-- Learning-rate and weight-initialisation experiments.
-- Model comparison against a PyTorch implementation.
-- Improved inference and confidence analysis.
-
----
-
-## Author
-
-Built as a hands-on deep learning project to explore neural networks from their mathematical foundations to practical model inference.
-
-**Implementation:** Python + NumPy  
-**Dataset:** MNIST  
-**Model:** Fully Connected Neural Network
+Made by **[ronxk](https://github.com/ronxxk)** · [Source code](https://github.com/ronxxk/practice-neural-networks/tree/main/DigitClassifier)
