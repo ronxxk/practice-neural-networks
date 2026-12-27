@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+import time 
 
 # Resolve the parent directory (project root) and add it to Python's search path
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -50,6 +51,7 @@ if __name__ == "__main__":
     epochs = 76
 
     n_samples = len(x_t)
+    start_time = time.perf_counter()
 
     for epoch in range(epochs):
 
@@ -124,7 +126,8 @@ if __name__ == "__main__":
             f"Val Loss: {val_loss:.4f} | "
             f"Val Accuracy: {val_accuracy:.2f}%"
         )
-
+    end_time = time.perf_counter()
+    print(f"Training: {end_time - start_time:.2f} seconds")
     # Final evaluation on official MNIST test set
     test_l1 = activation_l1.forward(layer_1.forward(X_test))
     test_l2 = activation_l2.forward(layer_2.forward(test_l1))
