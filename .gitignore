@@ -33,4 +33,6 @@ dist/
 *.log
 
 # MNIST dataset
-Pytorch/DigitClassifier/data/
+Pytorch/**/data/
+
+Pytorch/**/trained_net.pth
