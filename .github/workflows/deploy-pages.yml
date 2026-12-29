@@ -1,10 +1,11 @@
-name: Deploy Digit Lab to GitHub Pages
+name: Deploy demos to GitHub Pages
 
 on:
   push:
     branches: [main]
     paths:
       - "DigitClassifier/**"
+      - "Pytorch/CIFAR10_cnn/cifar10-cnn-visualizer/**"
       - ".github/workflows/deploy-pages.yml"
   workflow_dispatch:
 
@@ -22,22 +23,20 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
+      - name: Assemble site
+        run: |
+          mkdir -p _site/mnist _site/cifar10
+          cp -r DigitClassifier/. _site/mnist/
+          cp -r Pytorch/CIFAR10_cnn/cifar10-cnn-visualizer/. _site/cifar10/
+          echo '<!doctype html><meta charset="utf-8"><title>Neural network demos</title><p><a href="mnist/">MNIST</a></p><p><a href="cifar10/">CIFAR-10</a></p>' > _site/index.html
 
-      - name: Upload DigitClassifier website
-        uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v4
         with:
-          name: github-pages
-          path: ./DigitClassifier
+          path: _site
 
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - uses: actions/deploy-pages@v4
